@@ -8,34 +8,53 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box}
-  body{margin:0;height:100dvh;display:flex;flex-direction:column;color:#2b2b2b;
-    font-family:'Plus Jakarta Sans',system-ui,sans-serif;
-    background:#fff url(images/lv_0_20261215172252.jpg) center top/cover fixed}
-  select{margin:105px 14px 6px;padding:10px;font:inherit;font-weight:600;
-    background:#ffffffdd;border:1.5px solid #6b8f71;border-radius:12px}
-  #chat{flex:1;overflow-y:auto;padding:6px 14px}
-  .msg{max-width:82%;margin:10px 0;padding:10px 14px;border-radius:16px;
-    white-space:pre-wrap;line-height:1.5;background:#ffffffe6;border:1.5px solid #6b8f71}
-  .you{background:#e3f0dc;margin-left:auto}
-  #bar{display:flex;gap:8px;padding:10px 14px;background:#ffffffee;border-top:1.5px solid #6b8f71}
-  input{flex:1;min-width:0;padding:12px;font:inherit;border:1.5px solid #6b8f71;border-radius:12px;background:#fff}
-  button{padding:12px 18px;font:inherit;font-weight:600;background:#6b8f71;color:#fff;border:0;border-radius:12px}
+  :root{--w:min(100vw,480px);--g:#6b8f71}
+  body{margin:0;background:#f3f3f0;color:#2b2b2b;font-family:'Plus Jakarta Sans',system-ui,sans-serif}
+  .app{max-width:480px;height:100dvh;margin:0 auto;display:flex;flex-direction:column;
+    padding-top:calc(var(--w)*.15);
+    background:url(images/lv_0_20261215172252.jpg) top center/100% auto no-repeat #f3f3f0}
+  #chips{display:flex;gap:8px;padding:10px 14px;overflow-x:auto;scrollbar-width:none}
+  .chip{flex:none;padding:8px 14px;font:inherit;font-size:14px;font-weight:600;color:var(--g);
+    background:#fffc;border:1.5px solid var(--g);border-radius:999px}
+  .chip.on{background:var(--g);color:#fff}
+  #chat{flex:1;overflow-y:auto;padding:6px 16px}
+  #hint{text-align:center;margin-top:18px;font-weight:600;color:#5b7a61}
+  .msg{max-width:84%;margin:10px 0;padding:10px 14px;border-radius:18px;font-size:15px;
+    line-height:1.55;white-space:pre-wrap;box-shadow:0 2px 8px #0000001a}
+  .bot{background:#fff;border-bottom-left-radius:4px}
+  .you{background:var(--g);color:#fff;margin-left:auto;border-bottom-right-radius:4px}
+  #bar{display:flex;gap:8px;align-items:center;margin:8px 14px 18px;padding:6px 6px 6px 16px;
+    background:#fff;border-radius:999px;box-shadow:0 4px 18px #0000002e}
+  input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:15px}
+  #go{width:42px;height:42px;border:0;border-radius:50%;background:var(--g);color:#fff;font-size:20px}
 </style>
 </head>
 <body>
-<select id="subject">
-  <option>Accountancy</option>
-  <option>Business Studies</option>
-  <option>Economics</option>
-  <option>Business Law</option>
-</select>
-<div id="chat"></div>
-<div id="bar">
-  <input id="q" placeholder="Apna sawaal likho...">
-  <button onclick="send()">Bhejo</button>
+<div class="app">
+  <div id="chips"></div>
+  <div id="chat"><div id="hint">Aaj kya padhna hai? 📚</div></div>
+  <div id="bar">
+    <input id="q" placeholder="Apna sawaal likho...">
+    <button id="go">↑</button>
+  </div>
 </div>
 <script>
+const subjects = ['Accountancy','Business Studies','Economics','Business Law'];
+let subject = subjects[0];
+const chips = document.getElementById('chips');
 const chat = document.getElementById('chat');
+
+subjects.forEach((s, i) => {
+  const b = document.createElement('button');
+  b.className = 'chip' + (i ? '' : ' on');
+  b.textContent = s;
+  b.onclick = () => {
+    subject = s;
+    [...chips.children].forEach(c => c.classList.toggle('on', c === b));
+  };
+  chips.appendChild(b);
+});
+
 function add(text, who) {
   const d = document.createElement('div');
   d.className = 'msg ' + who;
@@ -44,19 +63,21 @@ function add(text, who) {
   chat.scrollTop = chat.scrollHeight;
   return d;
 }
-add('Namaste! Subject chuno aur apna sawaal poocho.', 'bot');
+
 async function send() {
   const box = document.getElementById('q');
   const q = box.value.trim();
   if (!q) return;
   box.value = '';
+  const h = document.getElementById('hint');
+  if (h) h.remove();
   add(q, 'you');
   const wait = add('Thoda ruko...', 'bot');
   try {
     const r = await fetch('/.netlify/functions/tutor', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({subject: document.getElementById('subject').value, question: q})
+      body: JSON.stringify({subject: subject, question: q})
     });
     if (!r.ok) throw new Error();
     wait.textContent = (await r.json()).reply;
@@ -64,6 +85,8 @@ async function send() {
     wait.textContent = '(Abhi demo mode hai. Asli jawab Step 2 ke baad aayega.)';
   }
 }
+
+document.getElementById('go').onclick = send;
 document.getElementById('q').addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
 </script>
 </body>
