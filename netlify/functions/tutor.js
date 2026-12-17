@@ -48,7 +48,7 @@ exports.handler = async (event) => {
         ],
         temperature: 0.4,
         max_completion_tokens: 2000,
-        reasoning_effort: 'medium'
+        reasoning_effort: 'low'
       })
     });
     const d = await r.json();
