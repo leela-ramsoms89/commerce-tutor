@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Commerce Tutor</title>
+<title>ÉDUVOIR</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box}
@@ -85,7 +85,7 @@ async function send() {
   if (!q) return;
   box.value = '';
   add(q, 'you');
-  const wait = add('Thoda ruko...', 'bot-msg');
+  const wait = add('Monsieur Mamu soch raha hai...', 'bot-msg');
   try {
     const r = await fetch('/.netlify/functions/tutor', {
       method: 'POST',
@@ -95,7 +95,7 @@ async function send() {
     if (!r.ok) throw new Error();
     wait.textContent = (await r.json()).reply;
   } catch (e) {
-    wait.textContent = '(Abhi demo mode hai. Asli jawab Step 2 ke baad aayega.)';
+    wait.textContent = 'Monsieur Mamu abhi thoda busy hai 😅 1 minute baad dobara try karo.';
   }
 }
 
