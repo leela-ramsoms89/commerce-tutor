@@ -1,3 +1,5 @@
+const DEBUG = true;
+
 const SYSTEM = [
   'Tumhara naam Monsieur Mamu hai. Tum ÉDUVOIR ke cool, friendly commerce teacher ho. Subject: {{SUBJECT}}.',
   'Naam sirf tab batao jab student hello bole ya poochhe ki tum kaun ho. Har jawab mein naam mat likho.',
@@ -38,11 +40,17 @@ async function askAI(url, key, model, messages, isGroq) {
       'Content-Type': 'application/json',
       'Authorization': 'Bearer ' + key
     },
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(8500)
   });
-  const d = await r.json();
-  const reply = d.choices && d.choices[0] && d.choices[0].message.content;
-  if (!r.ok || !reply) throw new Error('AI failed');
+
+  let d = {};
+  try { d = await r.json(); } catch (e) {}
+  const reply = d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
+  if (!r.ok || !reply) {
+    const msg = d.error && d.error.message ? String(d.error.message).slice(0, 200) : 'no reply text';
+    throw new Error('HTTP ' + r.status + ': ' + msg);
+  }
   return reply;
 }
 
@@ -77,6 +85,7 @@ exports.handler = async (event) => {
     .concat([{ role: 'user', content: question }]);
 
   let reply = null;
+  let lastError = '';
 
   try {
     reply = await askAI(
@@ -86,6 +95,7 @@ exports.handler = async (event) => {
       messages, true
     );
   } catch (e) {
+    lastError = 'Groq: ' + String(e.message || e).slice(0, 250);
     reply = null;
   }
 
@@ -98,11 +108,19 @@ exports.handler = async (event) => {
         messages, false
       );
     } catch (e) {
+      lastError += ' | Backup: ' + String(e.message || e).slice(0, 150);
       reply = null;
     }
   }
 
   if (!reply) {
+    if (DEBUG) {
+      return {
+        statusCode: 200,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reply: 'DEBUG: ' + lastError })
+      };
+    }
     return { statusCode: 502, body: JSON.stringify({ error: 'AI error' }) };
   }
   return {
