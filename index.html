@@ -56,8 +56,37 @@
 <script>
 const subjects = ['Accountancy','Business Studies','Economics','Business Law'];
 let subject = subjects[0];
+let history = [];
 const chips = document.getElementById('chips');
 const chat = document.getElementById('chat');
+const TRIAL_HOURS = 24;
+const FREE_QUESTIONS = 10;
+
+function store(k, v) {
+  try {
+    if (v === undefined) return localStorage.getItem(k);
+    localStorage.setItem(k, v);
+  } catch (e) {}
+  return null;
+}
+function isPremium() { return store('edu_premium') === '1'; }
+
+function checkLimit() {
+  if (isPremium()) return { ok: true };
+  let start = store('edu_start');
+  if (!start) { start = String(Date.now()); store('edu_start', start); }
+  const hours = (Date.now() - Number(start)) / 3600000;
+  if (hours >= TRIAL_HOURS) {
+    return { ok: false, msg: 'Tumhara 24 ghante ka free trial khatam ho gaya 🎓 Premium ka option jaldi aa raha hai!' };
+  }
+  if (Number(store('edu_count') || 0) >= FREE_QUESTIONS) {
+    return { ok: false, msg: 'Tumhare ' + FREE_QUESTIONS + ' free sawaal khatam ho gaye 🎉 Premium ka option jaldi aa raha hai!' };
+  }
+  return { ok: true };
+}
+function useOne() {
+  if (!isPremium()) store('edu_count', String(Number(store('edu_count') || 0) + 1));
+}
 
 subjects.forEach((s, i) => {
   const b = document.createElement('button');
@@ -65,6 +94,7 @@ subjects.forEach((s, i) => {
   b.textContent = s;
   b.onclick = () => {
     subject = s;
+    history = [];
     [...chips.children].forEach(c => c.classList.toggle('on', c === b));
   };
   chips.appendChild(b);
@@ -79,21 +109,56 @@ function add(text, who) {
   return d;
 }
 
+async function unlock(code) {
+  try {
+    const r = await fetch('/.netlify/functions/unlock', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({code: code})
+    });
+    const d = await r.json();
+    if (d.ok) {
+      store('edu_premium', '1');
+      add('Premium unlock ho gaya 🎉 Ab koi limit nahi.', 'bot-msg');
+    } else {
+      add('Code galat hai 🙈', 'bot-msg');
+    }
+  } catch (e) {
+    add('Abhi check nahi ho paya, thodi der baad try karo.', 'bot-msg');
+  }
+}
+
 async function send() {
   const box = document.getElementById('q');
   const q = box.value.trim();
   if (!q) return;
   box.value = '';
+
+  if (q.startsWith('/unlock ')) {
+    await unlock(q.slice(8).trim());
+    return;
+  }
+
   add(q, 'you');
+  const lim = checkLimit();
+  if (!lim.ok) {
+    add(lim.msg, 'bot-msg');
+    return;
+  }
+
   const wait = add('Monsieur Mamu soch raha hai...', 'bot-msg');
   try {
     const r = await fetch('/.netlify/functions/tutor', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({subject: subject, question: q})
+      body: JSON.stringify({subject: subject, question: q, history: history})
     });
     if (!r.ok) throw new Error();
-    wait.textContent = (await r.json()).reply;
+    const reply = (await r.json()).reply;
+    wait.textContent = reply;
+    history.push({role: 'user', content: q}, {role: 'assistant', content: reply});
+    history = history.slice(-8);
+    useOne();
   } catch (e) {
     wait.textContent = 'Monsieur Mamu abhi thoda busy hai 😅 1 minute baad dobara try karo.';
   }
